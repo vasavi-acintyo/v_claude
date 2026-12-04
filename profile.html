@@ -239,8 +239,12 @@
   [data-theme="vibrant"] .pa-cmt{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--brand);box-shadow:0 4px 12px -12px rgba(30,20,60,.14);}
 
   /* hide-mock-statusbar */ .statusbar{display:none !important;}
+
+  /* ---- Subscription row badge (pop-up itself lives in paywall.js) ---- */
+  .prow .rbadge{font-size:8.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:var(--gold);padding:3px 8px;border-radius:20px;flex:0 0 auto;}
 </style>
   <link rel="stylesheet" href="global.css?v=10">
+  <script src="paywall.js?v=6"></script>
 </head>
 <body>
 <div class="phone">
@@ -373,11 +377,15 @@
     about: ls('docAbout',''),
     img: ls('docAvatar','https://randomuser.me/api/portraits/men/52.jpg'),
     council:'NMC', nmcReg:'54821 / 2014', state:'Telangana',
-    price:'₹2,499/mo',
+    // active subscription (from subscription.html) → its plan; otherwise the lowest per-month offer
+    price:(function(){ try{ const s=JSON.parse(localStorage.getItem('docSub')||'null'); if(s && new Date(s.end)>new Date()) return s.planName; }catch(e){} return 'from ₹1,299/mo'; })(),
     stats:{referrals:47, cases:132, connections:86, cme:18},
     practice:{ specialties:'3 specialties', spec2:'Specialty, sub-specialty, languages',
                hospital:'Apollo Hyderabad · 2 more', creds:'MBBS, MD, FRCP', credsCount:'6 documents' }
   };
+  // temporary subscription offer shown from the Account → Subscription row (matches the "3m" plan in subscription.html)
+  const SUB_OFFER = (window.Paywall && Paywall.OFFER) || { months:3, mrp:7497, price:5397 };
+  const inr = n => '₹'+Math.round(n).toLocaleString('en-IN');
   function computeRole(){ ME.role = [ME.designation, ME.workplace, ME.city].filter(Boolean).join(' · '); }
   computeRole();
   const qName = new URLSearchParams(location.search).get('name') || '';
@@ -388,8 +396,9 @@
   // ---- availability + plan state ----
   let avail = 'traveling';
   try{ avail = localStorage.getItem('docAvail') || 'traveling'; }catch(e){}
-  let plan = 'premium';
-  try{ plan = localStorage.getItem('docPlan') || 'premium'; }catch(e){}
+  // plan: an active subscription wins; otherwise the stored/demo plan (new users start on Free so the paywall applies)
+  let plan = 'free';
+  try{ plan = (window.Paywall && Paywall.isPremium()) ? 'premium' : (localStorage.getItem('docPlan') || 'free'); }catch(e){}
 
   const AVAIL = [ {k:'available',l:'Available',i:I.checkC}, {k:'notavail',l:'Not available',i:I.ban}, {k:'traveling',l:'Traveling',i:I.plane} ];
 
@@ -421,10 +430,10 @@
         <div class="id-row">
           <div class="id-av">
             <img src="${ME.img}" alt="">
-            <span class="id-crown">${I.crown}</span>
+            ${plan==='premium' ? `<span class="id-crown">${I.crown}</span>` : ''}
           </div>
           <div class="id-info">
-            <div class="id-name">${esc(ME.name)} <span class="prem-pill">${I.star}Premium</span></div>
+            <div class="id-name">${esc(ME.name)} ${plan==='premium' ? `<span class="prem-pill">${I.star}Premium</span>` : ''}</div>
             <span class="nmc-pill">${I.shield}${esc(ME.council)}</span>
             <div class="id-role">${esc(ME.role)}</div>
             <div class="id-links"><a id="editProfile">${I.edit}Edit profile</a></div>
@@ -486,6 +495,7 @@
 
       <div class="psec rise">Account</div>
       <div class="list rise">
+        <button class="prow" id="subRow"><span class="ri">${I.crown}</span><div class="rt"><b>Subscription</b><span>Premium · 3 months for ${inr(SUB_OFFER.price)}</span></div><span class="rbadge">Offer</span><span class="rchev">${I.chev}</span></button>
         <button class="prow" id="apRow"><span class="ri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.6-1.3-.3-.4-.5-.8-.5-1.2 0-1 .8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-3.9-4-7-9-7Z"/><circle cx="7.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="17" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg></span><div class="rt"><b>Appearance</b><span>Theme &amp; colours</span></div><span class="rchev">${I.chev}</span></button>
         <button class="prow" data-toast="Notifications"><span class="ri">${I.bell}</span><div class="rt"><b>Notifications</b></div><span class="rchev">${I.chev}</span></button>
         <button class="prow" data-toast="Privacy & DPDP"><span class="ri">${I.lock}</span><div class="rt"><b>Privacy &amp; DPDP</b><span>Data residency: India</span></div><span class="rchev">${I.chev}</span></button>
@@ -505,7 +515,7 @@
     });
     document.getElementById('planSeg').addEventListener('click', e=>{
       const b=e.target.closest('button'); if(!b) return;
-      plan=b.dataset.p; try{ localStorage.setItem('docPlan',plan); }catch(err){}
+      plan=b.dataset.p; try{ localStorage.setItem('docPlan',plan); if(plan==='free') localStorage.removeItem('docSub'); }catch(err){}
       document.querySelectorAll('#planSeg button').forEach(x=>x.classList.toggle('sel',x===b));
       document.getElementById('bannerSlot').innerHTML = bannerHTML();
       wireBanner();
@@ -513,10 +523,17 @@
     wireBanner();
     document.querySelectorAll('.prow[data-toast]').forEach(b=>b.addEventListener('click',()=>toast(b.dataset.toast+' coming soon')));
     document.getElementById('langRow').onclick = ()=>toast('Language: English');
-    document.getElementById('apRow').onclick = ()=>{ apBackdrop.classList.add('open'); apSheet.classList.add('open'); };
+    document.getElementById('subRow').onclick = openSubOffer;
+    document.getElementById('apRow').onclick =()=>{ apBackdrop.classList.add('open'); apSheet.classList.add('open'); };
     document.getElementById('signOut').onclick = ()=>{ try{ localStorage.removeItem('docAuth'); }catch(e){} toast('Signed out'); setTimeout(()=>location.replace('login.html'), 900); };
   }
-  function wireBanner(){ const b=document.getElementById('planBtn'); if(b) b.onclick = ()=> toast(plan==='premium'?'Manage subscription':(plan==='lapsed'?'Renewing Premium…':'Upgrading to Premium…')); }
+  function wireBanner(){ const b=document.getElementById('planBtn'); if(b) b.onclick = ()=>{ location.href = plan==='premium' ? 'subscription.html#manage' : 'subscription.html'; }; }
+
+  // ---- Subscription row → shared paywall pop-up (paywall.js); Premium users go to My subscription ----
+  function openSubOffer(){
+    if(window.Paywall && !Paywall.isPremium()) Paywall.open();
+    else location.href='subscription.html#manage';
+  }
 
   // ---- public (other doctor) view ----
   // shared directory of the doctors who recur across Network/CME/Post — gives their profile page real
