@@ -114,6 +114,7 @@
   .pw-amt{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:7px;}
   .pw-amt s{font-size:12.5px;font-weight:600;color:var(--muted);}
   .pw-amt b{font-size:28px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--ink);}
+  .pw-tax{font-size:9.5px;font-weight:600;color:var(--muted);margin-top:5px;}
   .pw-save{display:inline-flex;align-items:center;gap:4px;margin-top:7px;font-size:9.5px;font-weight:700;color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent);padding:3px 9px;border-radius:20px;}
   .pw-save svg{width:11px;height:11px;}
   .pw-limit{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:9px;font-size:10px;font-weight:600;color:var(--muted);}
@@ -163,6 +164,7 @@
   function render(key){
     const m = key && MODULES[key];
     const off = OFFER, pct = Math.round((1-off.price/off.mrp)*100);
+    const base = Math.round(off.price/1.18);   // price is GST-inclusive (18%)
     root.innerHTML = `
       <div class="pw-modal">
         <div class="pw-top">
@@ -178,6 +180,7 @@
           <div class="pw-card">
             <span class="pw-plan">${off.months} months access</span>
             <div class="pw-amt"><s>${inr(off.mrp)}</s><b>${inr(off.price)}</b></div>
+            <div class="pw-tax">Incl. all taxes · ${inr(base)} + ${inr(off.price-base)} GST (18%)</div>
             <span class="pw-save">${TAG}You save ${pct}%</span>
           </div>
           <div class="pw-limit">${INFO}Limited access · ${off.months} months only</div>
